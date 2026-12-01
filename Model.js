@@ -3,7 +3,19 @@
 
 var TOPIC_RE = /^[-_A-Za-z0-9]{1,64}$/
 var MESSAGE_CAP = 200
-var SERVER = "https://ntfy.sh"
+var DEFAULT_SERVER = "https://ntfy.sh"
+var SERVER = DEFAULT_SERVER
+
+// Set from ~/.config/omarchy-ntfy/server; anything that is not an http(s) URL falls back to ntfy.sh.
+function setServer(value) {
+    var s = String(value || "").trim().replace(/\/+$/, "")
+    SERVER = /^https?:\/\/[^\s\/]+(\/[^\s]*)?$/.test(s) ? s : DEFAULT_SERVER
+    return SERVER
+}
+
+function serverLabel() {
+    return SERVER.replace(/^https?:\/\//, "")
+}
 var INLINE_ACTION_LIMIT = 6
 var IMAGE_NAME_RE = /\.(jpe?g|png|gif|webp|bmp|svg)(\?|#|$)/i
 

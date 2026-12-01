@@ -247,7 +247,7 @@ Panel {
             width: parent.width
             title: root.settingsOpen ? "Settings"
               : root.sendOpen ? "Send"
-              : "ntfy.sh"
+              : (ntfy ? ntfy.serverLabel : "ntfy.sh")
             meta: root.settingsOpen ? "Notifications"
               : root.sendOpen ? (ntfy && ntfy.selectedTopic !== "all" ? ntfy.selectedTopic : "Select a topic")
               : (ntfy ? ntfy.heroMeta : "Off")

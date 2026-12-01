@@ -14,6 +14,16 @@ Item {
     readonly property string stateDir: home + "/.local/state/omarchy"
     readonly property string statePath: stateDir + "/ntfy.json"
 
+    // Optional self-hosted server: ~/.config/omarchy-ntfy/server holds the base URL,
+    // ~/.config/omarchy-ntfy/curlrc holds curl options for it, e.g.
+    //   header = "Authorization: Bearer tk_..."
+    // The curlrc is only passed to requests to the server, never to "http" action URLs.
+    readonly property string configDir: home + "/.config/omarchy-ntfy"
+    readonly property string curlrcPath: configDir + "/curlrc"
+    property bool hasCurlrc: false
+    property string server: Model.SERVER
+    property string serverLabel: Model.serverLabel()
+
     property bool active: true
     property bool muted: false
     property string selectedTopic: "all"
@@ -43,6 +53,17 @@ Item {
     readonly property var minPriorityOptions: Model.MIN_PRIORITY_OPTIONS
     readonly property var deleteAfterOptions: Model.DELETE_AFTER_OPTIONS
     readonly property var sendPriorityOptions: Model.SEND_PRIORITY_OPTIONS
+
+    function serverCurl(args) {
+        return (hasCurlrc ? ["curl", "-K", curlrcPath] : ["curl"]).concat(args)
+    }
+
+    function applyServer(value) {
+        Model.setServer(value)
+        server = Model.SERVER
+        serverLabel = Model.serverLabel()
+        if (active) restartStream()
+    }
 
     function scheduleSave() {
         if (!stateLoaded) return
@@ -279,7 +300,7 @@ Item {
         }
         if (publishProc.running) return false
         var url = Model.publishUrl(dest)
-        var cmd = ["curl", "-sS", "-X", "POST"]
+        var cmd = serverCurl(["-sS", "-X", "POST"])
         var headline = Model.oneLine(title)
         if (headline) cmd.push("-H", "Title: " + headline)
         cmd.push("-H", "Priority: " + String(Model.clampPriority(priority, 3)))
@@ -376,7 +397,7 @@ Item {
         var list = names instanceof Array && names.length ? names : allTopicNames
         var url = Model.pollUrl(list)
         if (!url || pollProc.running) return
-        pollProc.command = ["curl", "-sS", "--max-time", "20", url]
+        pollProc.command = serverCurl(["-sS", "--max-time", "20", url])
         pollProc.running = true
     }
 
@@ -422,7 +443,7 @@ Item {
             return
         }
         connecting = true
-        streamProc.command = ["curl", "-sN", "--no-buffer", "--max-time", "0", url]
+        streamProc.command = serverCurl(["-sN", "--no-buffer", "--max-time", "0", url])
         streamProc.running = true
     }
 
@@ -460,6 +481,26 @@ Item {
         command: ["mkdir", "-p", root.stateDir]
         running: true
         onExited: Qt.callLater(function() { stateFile.reload() })
+    }
+
+    FileView {
+        id: serverFile
+        path: root.configDir + "/server"
+        watchChanges: true
+        printErrors: false
+        onLoaded: root.applyServer(text())
+        onLoadFailed: root.applyServer("")
+        onFileChanged: reload()
+    }
+
+    FileView {
+        id: curlrcFile
+        path: root.curlrcPath
+        watchChanges: true
+        printErrors: false
+        onLoaded: { root.hasCurlrc = true; if (root.active) root.restartStream() }
+        onLoadFailed: { root.hasCurlrc = false; if (root.active) root.restartStream() }
+        onFileChanged: reload()
     }
 
     FileView {
